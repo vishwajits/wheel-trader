@@ -1,0 +1,53 @@
+# Example semantic model — metrics-as-code (review in Git, version with releases)
+version: "1.0"
+namespace: demo_retail
+
+entities:
+  order:
+    primary_key: order_id
+    # Unity Catalog three-level name (override catalog via UNITY_CATALOG_DEFAULT + two-part ref if desired)
+    table_ref: main.analytics.fct_orders
+    relationships:
+      customer:
+        to_entity: customer
+        join: "{order}.customer_id = {customer}.customer_id"
+
+  customer:
+    primary_key: customer_id
+    table_ref: main.analytics.dim_customer
+
+dimensions:
+  region:
+    entity: customer
+    expression: customer.region_code
+    description: Sales region (ISO-like code)
+
+  order_date:
+    entity: order
+    expression: order.order_date
+    description: Calendar date of the order
+
+measures:
+  revenue_usd:
+    entity: order
+    expression: SUM(order.amount_usd)
+    description: Revenue in USD before refunds
+
+  order_count:
+    entity: order
+    expression: COUNT(DISTINCT order.order_id)
+    description: Distinct orders
+
+metrics:
+  net_revenue_usd:
+    description: Official net revenue KPI
+    formula: revenue_usd
+    default_dimensions: [order_date]
+    # governance
+    owner_team: finance
+    freshness_sla_minutes: 60
+
+  orders_per_day:
+    description: Order volume by day
+    formula: order_count
+    default_dimensions: [order_date]
